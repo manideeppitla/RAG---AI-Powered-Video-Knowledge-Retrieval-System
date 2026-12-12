@@ -1,3 +1,4 @@
+from itertools import groupby
 import json
 import requests
 import pandas as pd
@@ -5,7 +6,7 @@ import joblib
 def create_embeddings(text_list):
     r = requests.post(
         "http://localhost:11434/api/embed",
-        json={
+        timeout=300, json={
             "model": "bge-m3",
             "input": text_list
         }
@@ -26,18 +27,19 @@ print("creating merged chunks")
 window_size = 5
 merged_chunks = []
 
-for i in range(0,len(content["chunks"]), window_size):
-    group = content["chunks"][i:i+ window_size]
-    merged_chunk = " ".join(chunk['text']for chunk in group)
-    merged_chunks.append({
-        "tutorial_num": group[0]["tutorial_num"],
-        "tutorial_title": group[0]["tutorial_title"],
-        "start": group[0]["start"],
-        "end": group[-1]["end"],
-        "text": merged_chunk
-        
-    })
-print(f"Original chunks : {len(content["chunks"])}")
+for _, tutorial in groupby(content["chunks"], key=lambda c: (c["tutorial_num"], c["tutorial_title"])):
+    segments = list(tutorial)
+    for i in range(0, len(segments), window_size):
+        group = segments[i:i + window_size]
+        merged_chunks.append({
+            **group[0],
+            "end": group[-1]["end"],
+            "text": " ".join(chunk["text"] for chunk in group),
+        })
+
+if not merged_chunks:
+    raise SystemExit("No segments to embed. Run chunks.py first.")
+print(f"Original chunks: {len(content['chunks'])}")
 print(f"merged chunks : {len(merged_chunks)}")
 print("Creating embeddings for output_audio.json")
 
@@ -92,5 +94,5 @@ print("Embedding generation completed!")
 
 df = pd.DataFrame.from_records(my_dicts)
 joblib.dump(df,"json/embeddings.pkl")
-print("Embeddings sabved successfully")
+print("Embeddings saved successfully")
 print(df)

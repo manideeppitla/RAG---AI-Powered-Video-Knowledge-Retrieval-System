@@ -1,43 +1,37 @@
-import os 
-import whisper
-import torch 
 import json
-audios = os.listdir("audios")
-model = whisper.load_model('medium')
-#print(audios)
-chunks = []
-for audio in audios:             
-    if audio == "output.mp3":
-        continue
-    audio_path = os.path.join("audios",audio)
-    result = model.transcribe(audio_path,
-                               language ='hi',
-                               task = 'translate')
-    tut_num = audio.split(".mp4")[0]
-    tut_tittle = audio.split(".mp4")[1]
-    for segment in result['segments']:
-        chunks.append({"tutorial_num":tut_num , "tutorial_title":tut_tittle, "start": segment["start"], "end": segment["end"], "text": segment["text"]})
-    #print(tut_num,tut_tittle)
-#print(result[segments])
+import os
+from pathlib import Path
 
-output = chunks
-
-with open("json/output_audio.json", "w", encoding="utf-8") as f:
-    json.dump(output, f, ensure_ascii=False, indent=4)
-
-print("Saved successfully!")
-print(chunks)
-print(len(chunks))
+import whisper
 
 
-with open("json/output_audio.json", "r", encoding="utf-8") as f:
-    data = json.load(f)
+def main():
+    files = sorted(p for p in Path("audios").glob("*")
+                   if p.is_file() and p.suffix.lower() in
+                   {".mp3", ".mp4", ".wav", ".m4a", ".flac", ".ogg", ".webm", ".mkv"})
+    if not files:
+        raise SystemExit("Add audio or video files to audios/ first.")
+    model = whisper.load_model(os.getenv("WHISPER_MODEL", "medium"))
+    chunks = []
+    for number, path in enumerate(files, 1):
+        result = model.transcribe(str(path), language=os.getenv("WHISPER_LANGUAGE", "hi"),
+                                  task="translate")
+        for segment in result["segments"]:
+            chunks.append({
+                "tutorial_num": str(number),
+                "tutorial_title": path.stem.removesuffix(".mp4"),
+                "start": segment["start"],
+                "end": segment["end"],
+                "text": segment["text"].strip(),
+            })
+    if not chunks:
+        raise SystemExit("No speech detected.")
+    output = Path("json/output_audio.json")
+    output.parent.mkdir(exist_ok=True)
+    data = {"chunks": chunks, "text": " ".join(c["text"] for c in chunks)}
+    output.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"Saved {len(chunks)} segments to {output}")
 
-text = " ".join(chunk["text"] for chunk in data["chunks"])
 
-data["text"] = text
-
-with open("json/output_audio.json", "w", encoding="utf-8") as f:
-    json.dump(data, f, ensure_ascii=False, indent=4)
-
-print("Added full transcript successfully!")
+if __name__ == "__main__":
+    main()

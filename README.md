@@ -1,33 +1,26 @@
-# How to use this RAG AI Teaching assistant on your own data 
-## Step-1 : Collect your videos
-Move your all downloaded videos to single folder 
+# Video question answering with Whisper and Ollama
 
-## Step-2 : Covert the videos to mp3(audio_format)
-Convert all the vidoes to mp3 format using file (speech_to_text.py)
+Use Python 3.12 with FFmpeg on PATH and Ollama running locally.
+From the repository root, install the dependencies and models.
 
-- The {ffmpeg} from Opnen-AI - (whisper model) can convert video(mp4) format to audio format(mp3)
+~~~sh
+python -m pip install -r requirements.txt
+ollama pull bge-m3
+ollama pull llama3.1:8b
+~~~
 
-## Step-3 : Make chunks of (audio_files)mp3 
-For getting chunks in optimal way of ollama {bge-m3} use file (chunks.py)
+Put your audio or video files in a folder named **audios**. Whisper reads MP4, MP3 and WAV files directly. The default settings translate Hindi speech to English using Whisper medium. Set WHISPER_LANGUAGE to en for English input. Set WHISPER_MODEL to tiny for a smaller download or OLLAMA_MODEL to select another installed chat model.
 
-- The ollama model {bge-m3} cant process heavy request at single request 
+~~~sh
+python chunks.py
+python extract_text.py
+python vectorization.py
+python Generate_response.py
+~~~
 
+The first command downloads the Whisper model if needed and saves timestamped segments and full text in json/output_audio.json. The second command optionally prints the transcript. The third embeds groups of up to five segments from a single file. Repeat these steps after changing the input files.
 
-## Step-4 : Convert mp3 audio files to json
-Convert all the audio files (mp3) to json format by using file (extract_text.py)
-
-## Step-4 : Extract the text 
-Use the file {extract_text.py}
-
-- For getting clean only text from whole chunk 
-
-## Step-5 : Convert the json to vector 
-For converting json to vectors use file (vectorization.py)
-
-- For getting vectors or embeddings of the text use model from ollama -{bge-m3} 
-
-## Step-6 : Prompt generation and fedding to LLM
-For getting the detailed explanation answer use model of llama - {3.1 8b} or {3.2} use the file (Generate_response.py)
+Run the last command for each question. It retrieves up to three passages and saves the prompt in prompt.txt and the answer in json/response.json. Only load embeddings.pkl files you created yourself.
 
 ##  Architecture
 

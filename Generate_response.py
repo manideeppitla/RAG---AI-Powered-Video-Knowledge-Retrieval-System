@@ -1,3 +1,4 @@
+import os
 import json
 import requests
 import pandas as pd
@@ -7,8 +8,8 @@ import joblib
 
 def inference(prompt):
     r = requests.post("http://localhost:11434/api/generate",
-                  json={
-                      "model" : "llama3.1:8b",
+                  timeout=300, json={
+                      "model" : os.getenv("OLLAMA_MODEL", "llama3.1:8b"),
                       "prompt": prompt,
                       "stream": False
                   }
@@ -18,7 +19,7 @@ def inference(prompt):
 def create_embeddings(text_list):
     r = requests.post(
         "http://localhost:11434/api/embed",
-        json={
+        timeout=300, json={
             "model": "bge-m3",
             "input": text_list
         }
@@ -58,7 +59,7 @@ for rank, idx in enumerate(top_indices,start=1):
     print(f"end time: {end}")'''
     
     print("-" * 60)
-new_df = df.loc[top_indices]
+new_df = df.iloc[top_indices]
 context = ""
 for _, row in new_df.iterrows():
     context +=f"""
@@ -105,12 +106,12 @@ Question:
 
 Answer:
 '''
-with open("prompt.txt","w")as f:
+with open("prompt.txt","w",encoding="utf-8")as f:
     f.write(prompt)
     
 response = inference(prompt)
 print(response)
 
 with open("json/response.json","w",encoding="utf-8")as f:
-    f.write(response)    
-#print(new_df[['tutorial_title', 'tutorial_num', 'text']])    
+    json.dump({"response": response}, f, ensure_ascii=False)    
+#print(new_df[['tutorial_title', 'tutorial_num', 'text']])
